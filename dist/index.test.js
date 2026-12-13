@@ -17,6 +17,17 @@ describe('config', ({ afterEach, test }) => {
         sb?.shutdown();
         clientSb?.shutdown();
     });
+    test('unmatched delivery errors leave pending requests alone', async () => {
+        sb = new ServiceBroker({ url: serviceBrokerUrl });
+        const pending = sb['pendingResponse']('31');
+        sb['onMessage']('{"id":31,"error":"ENDPOINT_NOT_FOUND"}');
+        sb['onMessage']('{"id":"other","error":"ENDPOINT_NOT_FOUND"}');
+        sb['onMessage']('{"id":"31"}');
+        expect((await pending).header, { id: '31' });
+        const missing = sb['pendingResponse']('32');
+        sb['onMessage']('{"id":"32","error":"ENDPOINT_NOT_FOUND"}');
+        await assert.rejects(missing, /ENDPOINT_NOT_FOUND/);
+    });
     test('connect-fail', async () => {
         const queue = makeQueue();
         sb = new ServiceBroker({ url: 'ws://localhost:17038' });
