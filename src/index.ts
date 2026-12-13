@@ -49,7 +49,7 @@ interface EventMap {
 export class ServiceBroker extends EventEmitter<EventMap> {
   private readonly connection$: rxjs.Observable<Connection | null>
   private readonly providers: Map<string, Provider>
-  private readonly pending: Map<string, rxjs.Subject<MessageWithHeader>>
+  private readonly pending: Map<unknown, rxjs.Subject<MessageWithHeader>>
   private pendingIdGen: number;
   private readonly shutdown$: rxjs.Subject<void>
 
@@ -193,10 +193,7 @@ export class ServiceBroker extends EventEmitter<EventMap> {
   }
 
   private onServiceResponse(msg: MessageWithHeader) {
-    // Older brokers bounce failed replies with the original caller's ID.
-    // Never coerce a numeric caller ID into one of our string request IDs.
-    const pending = typeof msg.header.id === 'string' ? this.pending.get(msg.header.id) : undefined
-    if (!pending && msg.header.error === 'ENDPOINT_NOT_FOUND') return
+    const pending = this.pending.get(msg.header.id)
     assert(pending, 'Stray serviceResponse')
     pending.next(msg)
   }
@@ -383,7 +380,7 @@ export class ServiceBroker extends EventEmitter<EventMap> {
     await this.send(Object.assign({}, msg.header, reservedFields, header), msg.payload);
   }
 
-  private async pendingResponse(id: string, timeout = 30_000): Promise<Message> {
+  private async pendingResponse(id: unknown, timeout = 30_000): Promise<Message> {
     //capture the callstack of the request, the callstack at the time the error occurs
     //is just the network packet receipt path and is not useful
     //don't read .stack here, V8 only formats it when accessed (on the error path below)

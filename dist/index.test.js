@@ -17,16 +17,15 @@ describe('config', ({ afterEach, test }) => {
         sb?.shutdown();
         clientSb?.shutdown();
     });
-    test('unmatched delivery errors leave pending requests alone', async () => {
-        sb = new ServiceBroker({ url: serviceBrokerUrl });
-        const pending = sb['pendingResponse']('31');
-        sb['onMessage']('{"id":31,"error":"ENDPOINT_NOT_FOUND"}');
-        sb['onMessage']('{"id":"other","error":"ENDPOINT_NOT_FOUND"}');
-        sb['onMessage']('{"id":"31"}');
-        expect((await pending).header, { id: '31' });
-        const missing = sb['pendingResponse']('32');
-        sb['onMessage']('{"id":"32","error":"ENDPOINT_NOT_FOUND"}');
-        await assert.rejects(missing, /ENDPOINT_NOT_FOUND/);
+    test('numeric and string response IDs are distinct', async () => {
+        const broker = sb = new ServiceBroker({ url: serviceBrokerUrl });
+        const text = broker['pendingResponse']('31');
+        const numeric = broker['pendingResponse'](31);
+        broker['onMessage']('{"id":31}');
+        broker['onMessage']('{"id":"31"}');
+        expect((await numeric).header?.id, 31);
+        expect((await text).header?.id, '31');
+        assert.throws(() => broker['onMessage']('{"id":31,"error":"ENDPOINT_NOT_FOUND"}'), /Stray serviceResponse/);
     });
     test('connect-fail', async () => {
         const queue = makeQueue();

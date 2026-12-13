@@ -124,11 +124,7 @@ export class ServiceBroker extends EventEmitter {
         }
     }
     onServiceResponse(msg) {
-        // Older brokers bounce failed replies with the original caller's ID.
-        // Never coerce a numeric caller ID into one of our string request IDs.
-        const pending = typeof msg.header.id === 'string' ? this.pending.get(msg.header.id) : undefined;
-        if (!pending && msg.header.error === 'ENDPOINT_NOT_FOUND')
-            return;
+        const pending = this.pending.get(msg.header.id);
         assert(pending, 'Stray serviceResponse');
         pending.next(msg);
     }
